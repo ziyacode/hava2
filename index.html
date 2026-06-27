@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hava</title>
+    <meta name="description" content="Canlı hava proqnozu və interaktiv xəritə tətbiqi" />
+    <meta name="theme-color" content="#070807" />
+    <link rel="icon" type="image/svg+xml" href="public/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+      crossorigin=""
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: "Inter", "Segoe UI", sans-serif;
+        background-color: #070807;
+        color: #f4f1ea;
+        min-width: 320px;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        border: 0;
+      }
+
+      .app-shell {
+        position: relative;
+        min-height: 100vh;
+        padding: 32px;
+        display: flex;
+        flex-direction: column;
+        gap: 40px;
+        isolation: isolate;
+        background:
+          linear-gradient(145deg, rgba(22, 26, 24, 0.88), rgba(7, 8, 7, 0.96) 46%, rgba(16, 14, 10, 0.98)),
+          linear-gradient(180deg, #070807 0%, #0f1110 56%, #070807 100%);
+        color: #f4f1ea;
+      }
+
+      .ambient {
+        display: none;
+      }
+
+      .ambient-one {
+        top: -14%;
+        left: -10%;
+        width: min(620px, 52vw);
+        height: min(620px, 52vw);
+        background: rgba(255, 255, 255, 0.22);
+      }
+
+      .ambient-two {
+        right: -12%;
+        bottom: -18%;
+        width: min(720px, 62vw);
+        height: min(720px, 62vw);
+        background: rgba(255, 255, 255, 0.16);
+      }
+
+      .hero-panel,
+      .weather-grid {
+        width: min(1300px, 100%);
+        margin: 0 auto;
+      }
+
+      .hero-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
+        gap: 36px;
+        align-items: start;
+      }
+
+      .hero-copy {
+        padding-top: 18px;
+      }
+
+      .eyebrow,
+      .meta {
+        display: block;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+      }
+
+      .eyebrow {
+        font-size: 13px;
+        font-weight: 700;
+        color: #d6a15e;
+        opacity: 0.95;
+      }
+
+      .meta {
+        margin-bottom: 4px;
+        font-size: 12px;
+        color: #9aa49d;
+        opacity: 1;
+      }
+
+      h1 {
+        max-width: 720px;
+        margin: 10px 0 18px;
+        font-size: clamp(38px, 6vw, 72px);
+        line-height: 1.03;
+        letter-spacing: 0;
+      }
+
+      h2 {
+        margin-bottom: 8px;
+        font-size: clamp(24px, 3vw, 34px);
+        line-height: 1.12;
+      }
+
+      h3 {
+        font-size: 22px;
+        line-height: 1.2;
+      }
+
+      .lead {
+        max-width: 650px;
+        margin-bottom: 28px;
+        font-size: 18px;
+        line-height: 1.65;
+        color: #c9c4b8;
+      }
+
+      .glass,
+      .search-card {
+        background: rgba(17, 20, 19, 0.82);
+        border: 1px solid rgba(238, 232, 218, 0.1);
+        box-shadow: 0 24px 70px rgba(0, 0, 0, 0.34);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+      }
+
+      .glass {
+        border-radius: 18px;
+        padding: 28px;
+      }
+
+      .hero-band {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+        max-width: 760px;
+      }
+
+      .hero-band strong {
+        display: block;
+        line-height: 1.35;
+      }
+
+      .search-card {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        border-radius: 18px;
+        padding: 28px;
+        color: #f4f1ea;
+      }
+
+      .search-card-head p,
+      .message,
+      .map-note,
+      .highlight-text {
+        line-height: 1.55;
+      }
+
+      .search-card-head p {
+        margin-top: 8px;
+        color: #c9c4b8;
+      }
+
+      .search-label {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+        color: #ddd6c8;
+      }
+
+      .search-row {
+        display: flex;
+        gap: 12px;
+      }
+
+      .search-row input {
+        width: 100%;
+        min-width: 0;
+        padding: 14px 16px;
+        border: 1px solid rgba(238, 232, 218, 0.12);
+        border-radius: 12px;
+        outline: 0;
+        background: rgba(5, 6, 6, 0.76);
+        color: #f4f1ea;
+      }
+
+      .search-row input::placeholder {
+        color: #8f968e;
+      }
+
+      .search-row input:focus {
+        border-color: rgba(214, 161, 94, 0.8);
+        box-shadow: 0 0 0 3px rgba(214, 161, 94, 0.18);
+      }
+
+      .search-row button {
+        flex: 0 0 auto;
+        min-width: 96px;
+        padding: 14px 18px;
+        border-radius: 12px;
+        background: #d6a15e;
+        color: #14110c;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 0.2s ease, background 0.2s ease;
+      }
+
+      .search-row button:hover:not(:disabled) {
+        background: #e3b16f;
+        transform: translateY(-1px);
+      }
+
+      .search-row button:disabled {
+        background: #8c704d;
+        color: #201a12;
+        cursor: wait;
+      }
+
+      .search-notes {
+        display: grid;
+        gap: 8px;
+        min-height: 50px;
+      }
+
+      .message {
+        font-size: 14px;
+        color: #b9b4aa;
+      }
+
+      .message.error {
+        color: #f3a5a5;
+        font-weight: 700;
+      }
+
+      .weather-grid {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 22px;
+      }
+
+      .current-card {
+        grid-column: span 7;
+      }
+
+      .forecast-card,
+      .highlight-card {
+        grid-column: span 5;
+      }
+
+      .map-card {
+        grid-column: span 12;
+      }
+
+      .current-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        margin-bottom: 28px;
+      }
+
+      .description-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 10px;
+      }
+
+      .description-row img {
+        width: 52px;
+        height: 52px;
+        filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.22));
+      }
+
+      .description {
+        text-transform: capitalize;
+        color: #d9d2c4;
+      }
+
+      .temp-wrap {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+      }
+
+      .temp-wrap strong {
+        font-size: clamp(58px, 8vw, 86px);
+        line-height: 0.92;
+      }
+
+      .temp-wrap span {
+        margin-top: 8px;
+        font-size: 14px;
+        color: #b9b4aa;
+        text-align: right;
+      }
+
+      .current-details {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .current-details div,
+      .metrics-strip div,
+      .forecast-item {
+        background: rgba(5, 6, 6, 0.32);
+        border: 1px solid rgba(238, 232, 218, 0.08);
+      }
+
+      .current-details div {
+        border-radius: 14px;
+        padding: 16px;
+      }
+
+      .current-details span,
+      .metrics-strip span,
+      .location-copy span,
+      .forecast-item span,
+      .forecast-item p {
+        display: block;
+        font-size: 13px;
+        color: #9aa49d;
+      }
+
+      .current-details strong,
+      .metrics-strip strong,
+      .location-copy strong {
+        display: block;
+        margin-top: 5px;
+        font-size: 18px;
+      }
+
+      .section-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 16px;
+      }
+
+      .forecast-list {
+        display: flex;
+        gap: 12px;
+        margin-top: 22px;
+        padding-bottom: 6px;
+        overflow-x: auto;
+      }
+
+      .forecast-item {
+        min-width: 96px;
+        border-radius: 14px;
+        padding: 14px 12px;
+        text-align: center;
+      }
+
+      .forecast-item img {
+        width: 42px;
+        height: 42px;
+      }
+
+      .forecast-item strong {
+        display: block;
+        margin: 3px 0;
+        font-size: 20px;
+      }
+
+      .daily-list {
+        display: grid;
+        gap: 12px;
+        margin-top: 20px;
+      }
+
+      .daily-item {
+        display: grid;
+        grid-template-columns: minmax(88px, 1fr) minmax(130px, 1.4fr) 58px;
+        align-items: center;
+        gap: 12px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid rgba(238, 232, 218, 0.1);
+      }
+
+      .daily-item:last-child {
+        border-bottom: 0;
+        padding-bottom: 0;
+      }
+
+      .daily-item span {
+        text-transform: capitalize;
+      }
+
+      .daily-weather {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+
+      .daily-weather img {
+        width: 34px;
+        height: 34px;
+      }
+
+      .daily-weather small {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: #b9b4aa;
+        text-transform: capitalize;
+      }
+
+      .daily-item strong {
+        text-align: right;
+      }
+
+      .highlight-text {
+        margin-top: 18px;
+        font-size: 17px;
+        color: #c9c4b8;
+      }
+
+      .metrics-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin: 22px 0;
+      }
+
+      .metrics-strip div {
+        border-radius: 14px;
+        padding: 14px;
+      }
+
+      .location-copy {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        padding-top: 20px;
+        border-top: 1px solid rgba(238, 232, 218, 0.1);
+      }
+
+      .map-wrap {
+        margin: 22px 0 14px;
+        border: 1px solid rgba(238, 232, 218, 0.12);
+        border-radius: 14px;
+        overflow: hidden;
+        background: #0a0b0a;
+      }
+
+      #map {
+        width: 100%;
+        height: 380px;
+        z-index: 1;
+      }
+
+      #map .leaflet-tile {
+        filter: brightness(0.72) saturate(0.72) contrast(1.08);
+      }
+
+      #map .leaflet-control-zoom a {
+        background: #151816;
+        border-color: rgba(238, 232, 218, 0.12);
+        color: #f4f1ea;
+      }
+
+      #map .leaflet-control-attribution {
+        background: rgba(10, 11, 10, 0.72);
+        color: #a8aea7;
+      }
+
+      .map-note {
+        font-size: 14px;
+        color: #b9b4aa;
+      }
+
+      .empty-state {
+        grid-column: span 12;
+        padding: 44px;
+        text-align: center;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @media (max-width: 980px) {
+        .hero-panel,
+        .weather-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .current-card,
+        .forecast-card,
+        .highlight-card,
+        .map-card,
+        .empty-state {
+          grid-column: auto;
+        }
+      }
+
+      @media (max-width: 680px) {
+        .app-shell {
+          padding: 18px;
+          gap: 24px;
+        }
+
+        .glass,
+        .search-card {
+          padding: 20px;
+          border-radius: 16px;
+        }
+
+        .hero-band,
+        .current-details,
+        .metrics-strip {
+          grid-template-columns: 1fr;
+        }
+
+        .search-row,
+        .current-top,
+        .location-copy {
+          flex-direction: column;
+        }
+
+        .temp-wrap {
+          align-items: flex-start;
+        }
+
+        .temp-wrap span {
+          text-align: left;
+        }
+
+        .daily-item {
+          grid-template-columns: 1fr auto;
+        }
+
+        .daily-weather {
+          grid-column: 1 / -1;
+          grid-row: 2;
+        }
+
+        #map {
+          height: 320px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="app" class="app-shell">
+      <div class="ambient ambient-one"></div>
+      <div class="ambient ambient-two"></div>
+
+      <section class="hero-panel">
+        <div class="hero-copy">
+          <span class="eyebrow">Canlı hava proqnozu</span>
+          <h1>Şəhəri yaz, xəritədə seç, havanı izlə.</h1>
+          <p class="lead">
+            Seçdiyin məkan üçün cari hava, yaxın saatlar, 5 günlük proqnoz və
+            interaktiv xəritə bir ekranda görünür.
+          </p>
+
+          <div id="heroBand" class="hero-band glass hidden">
+            <div>
+              <span class="meta">Aktiv məkan</span>
+              <strong id="heroLocation">Baku, AZ</strong>
+            </div>
+            <div>
+              <span class="meta">Son yenilənmə</span>
+              <strong id="heroUpdated">--:--</strong>
+            </div>
+            <div>
+              <span class="meta">Durum</span>
+              <strong id="heroStatus">-</strong>
+            </div>
+          </div>
+        </div>
+
+        <form id="searchForm" class="search-card">
+          <div class="search-card-head">
+            <span class="eyebrow">Axtarış</span>
+            <h2>Şəhər və ölkə axtarışı</h2>
+            <p>Şəhər adını və ya ölkə kodunu daxil et: Baku, AZ; Ankara, TR.</p>
+          </div>
+
+          <label class="search-label" for="city">Məkan adı</label>
+          <div class="search-row">
+            <input id="city" type="text" value="Baku" placeholder="Məsələn: Baku, AZ və ya London, GB" />
+            <button id="searchButton" type="submit">Gətir</button>
+          </div>
+
+          <div class="search-notes">
+            <p class="message">Məsləhət: xəritədə klik etməklə də proqnoz ala bilərsən.</p>
+            <p id="errorMessage" class="message error hidden"></p>
+            <p id="loadingMessage" class="message hidden">Məlumat yenilənir...</p>
+          </div>
+        </form>
+      </section>
+
+      <section class="weather-grid">
+        <section id="weatherContent" class="weather-grid" style="display: contents"></section>
+
+        <article class="map-card glass">
+          <div class="section-head">
+            <div>
+              <p class="meta">Xəritə seçimi</p>
+              <h3>Klik et və uyğun şəhəri gətir</h3>
+            </div>
+          </div>
+          <div class="map-wrap">
+            <div id="map"></div>
+          </div>
+          <p class="map-note">
+            Xəritə üzərində istənilən nöqtəyə kliklə. Sistem həmin koordinata uyğun
+            şəhəri və ölkəni tapıb hava proqnozunu yeniləyəcək.
+          </p>
+        </article>
+      </section>
+    </main>
+
+    <script
+      src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+      integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+      crossorigin=""
+    ></script>
+    <script>
+      const API_KEY = "49cb85d9a0c9f6ab209d9addb7aec597";
+      const DEFAULT_LOCATION = {
+        city: "Baku",
+        country: "AZ",
+        lat: 40.4093,
+        lon: 49.8671,
+      };
+      const REFRESH_INTERVAL = 10 * 60 * 1000;
+      const app = document.querySelector("#app");
+      const searchForm = document.querySelector("#searchForm");
+      const cityInput = document.querySelector("#city");
+      const searchButton = document.querySelector("#searchButton");
+      const loadingMessage = document.querySelector("#loadingMessage");
+      const errorMessage = document.querySelector("#errorMessage");
+      const weatherContent = document.querySelector("#weatherContent");
+      const heroBand = document.querySelector("#heroBand");
+      const heroLocation = document.querySelector("#heroLocation");
+      const heroUpdated = document.querySelector("#heroUpdated");
+      const heroStatus = document.querySelector("#heroStatus");
+
+      let activeLocation = DEFAULT_LOCATION;
+      let selectedMarker;
+      let refreshTimer;
+
+      const map = L.map("map", {
+        center: [DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lon],
+        zoom: 6,
+        scrollWheelZoom: true,
+      });
+
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(map);
+
+      selectedMarker = L.circleMarker([DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lon], {
+        color: "#d6a15e",
+        fillColor: "#d6a15e",
+        fillOpacity: 0.24,
+        radius: 10,
+      }).addTo(map);
+
+      function formatTemp(value) {
+        return `${Math.round(value)}°`;
+      }
+
+      function formatClock(value) {
+        return new Date(value).toLocaleTimeString("az-AZ", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function formatDay(value) {
+        return new Date(value).toLocaleDateString("az-AZ", {
+          weekday: "short",
+          day: "numeric",
+          month: "short",
+        });
+      }
+
+      function formatTime(unixTime) {
+        if (!unixTime) return "";
+        return new Date(unixTime * 1000).toLocaleTimeString("az-AZ", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function formatWeekday(value) {
+        return new Date(value).toLocaleDateString("az-AZ", {
+          weekday: "long",
+        });
+      }
+
+      function formatUpdatedAt(value) {
+        return new Date(value).toLocaleTimeString("az-AZ", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        });
+      }
+
+      function iconUrl(icon, size = "2x") {
+        return `https://openweathermap.org/img/wn/${icon}@${size}.png`;
+      }
+
+      function setLoading(isLoading) {
+        searchButton.disabled = isLoading;
+        searchButton.textContent = isLoading ? "Yüklənir..." : "Gətir";
+        loadingMessage.classList.toggle("hidden", !isLoading);
+      }
+
+      function setError(message) {
+        errorMessage.textContent = message;
+        errorMessage.classList.toggle("hidden", !message);
+      }
+
+      async function getJson(url, errorText) {
+        const response = await fetch(url);
+
+        if (!response.ok) {
+          throw new Error(errorText);
+        }
+
+        return response.json();
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "")
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;")
+          .replaceAll('"', "&quot;")
+          .replaceAll("'", "&#039;");
+      }
+
+      function renderForecast(forecast, location, updatedAt) {
+        const current = forecast.list?.[0];
+
+        if (!current) {
+          weatherContent.innerHTML = `
+            <section class="empty-state glass">
+              <p>Bu məkan üçün hava məlumatı tapılmadı.</p>
+            </section>
+          `;
+          return;
+        }
+
+        const upcoming = forecast.list.slice(1, 6);
+        const dailyForecast = forecast.list.filter((item) => item.dt_txt.includes("12:00:00"));
+        const locationLabel = `${location.city || forecast.city.name}, ${location.country || forecast.city.country}`;
+        const description = current.weather[0].description;
+        const heroMetrics = [
+          { label: "Rütubət", value: `${current.main.humidity}%` },
+          { label: "Külək", value: `${Math.round(current.wind.speed)} m/s` },
+          { label: "Görünmə", value: `${Math.round((current.visibility ?? 0) / 1000)} km` },
+        ];
+
+        app.className = "app-shell";
+        heroBand.classList.remove("hidden");
+        heroLocation.textContent = locationLabel;
+        heroUpdated.textContent = formatUpdatedAt(updatedAt);
+        heroStatus.textContent = description;
+
+        weatherContent.innerHTML = `
+          <article class="current-card glass">
+            <div class="current-top">
+              <div>
+                <p class="meta">Hazırda</p>
+                <h2>${escapeHtml(locationLabel)}</h2>
+                <div class="description-row">
+                  <img src="${iconUrl(current.weather[0].icon)}" alt="${escapeHtml(description)}" />
+                  <p class="description">${escapeHtml(description)}</p>
+                </div>
+              </div>
+              <div class="temp-wrap">
+                <strong>${formatTemp(current.main.temp)}</strong>
+                <span>Hiss olunur ${formatTemp(current.main.feels_like)}</span>
+              </div>
+            </div>
+
+            <div class="current-details">
+              <div><span>Külək</span><strong>${Math.round(current.wind.speed)} m/s</strong></div>
+              <div><span>Rütubət</span><strong>${current.main.humidity}%</strong></div>
+              <div><span>Təzyiq</span><strong>${current.main.pressure} hPa</strong></div>
+              <div><span>Görünmə</span><strong>${Math.round((current.visibility ?? 0) / 1000)} km</strong></div>
+              <div><span>Günçıxış</span><strong>${formatTime(forecast.city.sunrise)}</strong></div>
+              <div><span>Günbatış</span><strong>${formatTime(forecast.city.sunset)}</strong></div>
+            </div>
+          </article>
+
+          <article class="forecast-card glass">
+            <div class="section-head">
+              <div>
+                <p class="meta">Yaxın saatlar</p>
+                <h3>3 saatlıq proqnoz</h3>
+              </div>
+            </div>
+            <div class="forecast-list">
+              ${upcoming
+                .map(
+                  (item) => `
+                    <div class="forecast-item">
+                      <span>${formatClock(item.dt_txt)}</span>
+                      <img src="${iconUrl(item.weather[0].icon, "2x")}" alt="${escapeHtml(item.weather[0].description)}" />
+                      <strong>${formatTemp(item.main.temp)}</strong>
+                      <p>${escapeHtml(item.weather[0].main)}</p>
+                    </div>
+                  `,
+                )
+                .join("")}
+            </div>
+          </article>
+
+          <article class="forecast-card glass">
+            <div class="section-head">
+              <div>
+                <p class="meta">Gələcək günlər</p>
+                <h3>5 günlük proqnoz</h3>
+              </div>
+            </div>
+            <div class="daily-list">
+              ${dailyForecast
+                .map(
+                  (item) => `
+                    <div class="daily-item">
+                      <span>${formatWeekday(item.dt_txt)}</span>
+                      <div class="daily-weather">
+                        <img src="${iconUrl(item.weather[0].icon, "2x")}" alt="${escapeHtml(item.weather[0].description)}" />
+                        <small>${escapeHtml(item.weather[0].description)}</small>
+                      </div>
+                      <strong>${formatTemp(item.main.temp)}</strong>
+                    </div>
+                  `,
+                )
+                .join("")}
+            </div>
+          </article>
+
+          <article class="highlight-card glass">
+            <div class="section-head">
+              <div>
+                <p class="meta">Bu gün</p>
+                <h3>${formatDay(current.dt_txt)}</h3>
+              </div>
+            </div>
+            <p class="highlight-text">
+              Minimum ${formatTemp(current.main.temp_min)}, maksimum ${formatTemp(current.main.temp_max)}.
+              Buludluluq dərəcəsi ${current.clouds.all}% səviyyəsindədir.
+            </p>
+            <div class="metrics-strip">
+              ${heroMetrics.map((item) => `<div><span>${item.label}</span><strong>${item.value}</strong></div>`).join("")}
+            </div>
+            <div class="location-copy">
+              <span>Koordinatlar</span>
+              <strong>${location.lat.toFixed(3)}, ${location.lon.toFixed(3)}</strong>
+            </div>
+          </article>
+        `;
+      }
+
+      async function loadForecastByCoords(location) {
+        const weatherData = await getJson(
+          `https://api.openweathermap.org/data/2.5/forecast?lat=${location.lat}&lon=${location.lon}&appid=${API_KEY}&units=metric&lang=az`,
+          "Bu nöqtə üçün hava məlumatı alınmadı.",
+        );
+        const updatedAt = new Date();
+
+        activeLocation = {
+          city: location.city ?? weatherData.city.name,
+          country: location.country ?? weatherData.city.country,
+          lat: location.lat,
+          lon: location.lon,
+        };
+        cityInput.value = activeLocation.city;
+        map.setView([activeLocation.lat, activeLocation.lon], 6, { animate: true });
+        selectedMarker.setLatLng([activeLocation.lat, activeLocation.lon]);
+        renderForecast(weatherData, activeLocation, updatedAt);
+
+        window.clearInterval(refreshTimer);
+        refreshTimer = window.setInterval(() => {
+          loadForecastByCoords(activeLocation).catch(() => {});
+        }, REFRESH_INTERVAL);
+      }
+
+      async function searchCity(cityName) {
+        const city = cityName.trim();
+
+        if (!city) {
+          setError("Zəhmət olmasa şəhər adını daxil edin.");
+          return;
+        }
+
+        setLoading(true);
+        setError("");
+
+        try {
+          const matches = await getJson(
+            `https://api.openweathermap.org/geo/1.0/direct?q=${encodeURIComponent(city)}&limit=1&appid=${API_KEY}`,
+            "Şəhər axtarışı alınmadı.",
+          );
+          const match = matches[0];
+
+          if (!match) {
+            throw new Error("Şəhər tapılmadı.");
+          }
+
+          await loadForecastByCoords({
+            city: match.name,
+            country: match.country,
+            lat: match.lat,
+            lon: match.lon,
+          });
+        } catch (error) {
+          setError(error.message);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function searchByMap(latlng) {
+        setLoading(true);
+        setError("");
+
+        try {
+          const matches = await getJson(
+            `https://api.openweathermap.org/geo/1.0/reverse?lat=${latlng.lat}&lon=${latlng.lng}&limit=1&appid=${API_KEY}`,
+            "Xəritə nöqtəsi üçün ünvan tapılmadı.",
+          );
+          const match = matches[0] ?? {};
+
+          await loadForecastByCoords({
+            city: match.name ?? "Seçilən nöqtə",
+            country: match.country ?? "",
+            lat: latlng.lat,
+            lon: latlng.lng,
+          });
+        } catch (error) {
+          setError(error.message);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      searchForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        searchCity(cityInput.value);
+      });
+
+      map.on("click", (event) => {
+        searchByMap(event.latlng);
+      });
+
+      searchCity(DEFAULT_LOCATION.city);
+    </script>
+  </body>
+</html>
